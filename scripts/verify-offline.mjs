@@ -5,7 +5,7 @@ const commands=[
  ['Extension checks',['scripts/verify-extension.mjs']],
  ['JavaScript syntax (scheduler)',['--check','public/js/engine.js']],
  ['JavaScript syntax (browser app)',['--check','public/js/app.js']],
- ['10 unit tests',['--test','tests/engine.test.mjs']],
+ ['Unit tests',['--test','tests/engine.test.mjs','tests/extension-recorded.test.mjs']],
  ['Claude Hook smoke test',['scripts/test-hooks.mjs']],
  ['MCP JSON-RPC smoke test',['scripts/test-mcp.mjs']]
 ];

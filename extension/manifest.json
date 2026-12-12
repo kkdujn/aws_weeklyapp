@@ -1,1 +1,32 @@
-{"manifest_version":3,"name":"WeeklyPlanner · 오늘의 할 일","version":"1.1.0","minimum_chrome_version":"116","permissions":["storage","scripting","sidePanel","activeTab"],"optional_host_permissions":["https://*/*","http://localhost/*","http://127.0.0.1/*"],"background":{"service_worker":"background.js"},"action":{"default_popup":"popup.html","default_title":"WeeklyPlanner"},"side_panel":{"default_path":"popup.html"}}
+{
+  "manifest_version": 3,
+  "name": "WeeklyPlanner · 오늘의 할 일",
+  "version": "1.2.1",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "scripting",
+    "sidePanel",
+    "activeTab",
+    "alarms",
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "WeeklyPlanner"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "icons": {
+    "128": "icon.png"
+  }
+}

@@ -50,6 +50,12 @@ function findSlot(blocks, preferred, minutes, settings) {
     }
     return undefined;
 }
+function progressRatio(log, planned) {
+    if (!log) return 0;
+    if (Number.isFinite(log.progressPercent)) return Math.max(0, Math.min(1, log.progressPercent / 100));
+    if (log.completed) return 1;
+    return Math.max(0, (log.actualMinutes || 0) / Math.max(1, planned));
+}
 function analyzeEfficiency(activities, logs) {
     return activities.map(a => {
         const relevant = logs.filter(l => l.activityId === a.id && l.plannedMinutes > 0);
@@ -57,8 +63,8 @@ function analyzeEfficiency(activities, logs) {
         const actual = relevant.reduce((s, l) => s + Math.max(0, l.actualMinutes), 0);
         const achievedCount = relevant.reduce((s, l) => s + (l.actualCount ?? 0), 0);
         // Count-based plans: expected count is prorated by logged scheduled minutes / weekly minutes.
-        const expectedCount = a.targetCount ? a.targetCount * (planned / Math.max(1, a.targetHours * 60)) : undefined;
-        const ratio = expectedCount && expectedCount > 0 ? achievedCount / expectedCount : (planned ? actual / planned : 0);
+        const expectedCount = a.targetCount ? relevant.reduce((sum,l)=>sum+(l.expectedCount??a.targetCount*l.plannedMinutes/Math.max(1,a.targetHours*60)),0) : undefined;
+        const ratio = expectedCount && expectedCount > 0 ? achievedCount / expectedCount : (planned ? relevant.reduce((s,l)=>s+l.plannedMinutes*progressRatio(l,l.plannedMinutes),0) / planned : 0);
         return { activityId: a.id, planned, actual, ratio: Math.max(0, ratio), sampleCount: relevant.length, targetCount: expectedCount, achievedCount: a.targetCount ? achievedCount : undefined };
     });
 }
@@ -136,15 +142,16 @@ function logCompletion(plan, logs) {
     const flexible = plan.blocks.filter(b => !b.fixed);
     const planned = flexible.reduce((s, b) => s + b.end - b.start, 0);
     const byId = new Map(logs.map(l => [l.blockId, l]));
-    const actual = flexible.reduce((s, b) => s + Math.min(b.end - b.start, Math.max(0, byId.get(b.id)?.actualMinutes ?? 0)), 0);
-    return { planned, actual, rate: planned ? Math.round(actual / planned * 100) : 0, logged: flexible.filter(b => byId.has(b.id)).length, total: flexible.length };
+    const actual = flexible.reduce((s,b)=>s+Math.max(0,byId.get(b.id)?.actualMinutes??0),0);
+    const achieved = flexible.reduce((s,b)=>s+(b.end-b.start)*Math.min(1,progressRatio(byId.get(b.id),b.end-b.start)),0);
+    return { planned, actual, rate: planned ? Math.round(achieved / planned * 100) : 0, logged: flexible.filter(b => byId.has(b.id)).length, total: flexible.length };
 }
 function carryover(plan, logs) {
     const logMap = new Map(logs.map(l => [l.blockId, l]));
     const result = {};
     for (const block of plan.blocks.filter(b => !b.fixed)) {
         const needed = block.end - block.start;
-        const actual = Math.max(0, logMap.get(block.id)?.actualMinutes ?? 0);
+        const actual = needed * Math.min(1, progressRatio(logMap.get(block.id),needed));
         result[block.activityId] = (result[block.activityId] ?? 0) + Math.max(0, needed - actual);
     }
     return result;
@@ -162,4 +169,4 @@ function notifications(activities, today) {
 }
 
 // Shared in browsers (classic script) and Node.js (MCP/tests); no npm or bundling required.
-globalThis.WeeklyPlannerEngine = {DEFAULT_SETTINGS,COLORS,pad,minutesToTime,timeToMinutes,parseLocal,dateKey,addDays,startOfWeek,daysBetween,getWeekDates,deadlineDays,urgencyScore,fixedBlocks,overlaps,findSlot,analyzeEfficiency,recommendedTargets,effectiveTargetMinutes,generatePlan,logCompletion,carryover,notifications};
+globalThis.WeeklyPlannerEngine = {progressRatio,DEFAULT_SETTINGS,COLORS,pad,minutesToTime,timeToMinutes,parseLocal,dateKey,addDays,startOfWeek,daysBetween,getWeekDates,deadlineDays,urgencyScore,fixedBlocks,overlaps,findSlot,analyzeEfficiency,recommendedTargets,effectiveTargetMinutes,generatePlan,logCompletion,carryover,notifications};
