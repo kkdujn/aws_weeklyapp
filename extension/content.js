@@ -1,0 +1,6 @@
+(()=>{if(globalThis.wpBridgeInstalled)return;globalThis.wpBridgeInstalled=true;
+let busy=false;
+async function sync(){if(busy)return;busy=true;try{const {site,pending={}}=await chrome.storage.local.get(['site','pending']);if(!site||location.origin!==new URL(site).origin||location.pathname!==new URL(site).pathname||!document.querySelector('meta[name="weeklyplanner-bridge"]'))return;
+let response;const receive=e=>{response=e.detail;};document.addEventListener('wp:response',receive);try{document.dispatchEvent(new CustomEvent('wp:request',{detail:{pending}}));}finally{document.removeEventListener('wp:response',receive);}if(!response)return;
+const latest=(await chrome.storage.local.get('pending')).pending||{};for(const [id,edit] of Object.entries(pending))if(latest[id]?.stamp===edit.stamp&&response.ack.includes(id))delete latest[id];await chrome.storage.local.set({snapshot:response.snapshot,pending:latest,lastSync:Date.now(),rejected:response.rejected});}catch(e){console.debug('WeeklyPlanner sync',e);}finally{busy=false;}}
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.pending&&JSON.stringify(changes.pending.oldValue)!==JSON.stringify(changes.pending.newValue))sync();});document.addEventListener('wp:changed',sync);setInterval(sync,3000);sync();})();

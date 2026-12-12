@@ -1,0 +1,4 @@
+[
+  {"id":"sample-study","name":"시험 공부","targetHours":7,"priority":"HIGH","deadline":"2026-12-18","preferredSlot":"morning","minSessionMinutes":60,"color":"#7767e9"},
+  {"id":"sample-fitness","name":"운동","targetHours":3,"priority":"MEDIUM","preferredSlot":"evening","minSessionMinutes":60,"color":"#6b9b71"}
+]

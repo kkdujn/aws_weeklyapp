@@ -1,0 +1,3 @@
+const storage=chrome.storage.local;
+async function badge(){const {snapshot,pending={}}=await storage.get(['snapshot','pending']);const d=new Date();const day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const n=(snapshot?.blocks||[]).filter(b=>b.date===day&&!b.fixed&&!(pending[b.id]?.completed??b.completed)).length;await chrome.action.setBadgeText({text:n?String(n):''});await chrome.action.setBadgeBackgroundColor({color:'#6556c7'});}
+chrome.storage.onChanged.addListener(()=>badge());chrome.runtime.onStartup.addListener(badge);chrome.runtime.onInstalled.addListener(badge);

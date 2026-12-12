@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+printf '%s\n' '[WeeklyPlanner] commit 전 정적 사이트 문법 + 일정 알고리즘 검사'
+node scripts/verify-offline.mjs

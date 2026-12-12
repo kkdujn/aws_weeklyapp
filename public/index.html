@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta name="weeklyplanner-bridge" content="1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9fc">
+  <meta name="description" content="활동을 계획하고 실제 실행 기록을 바탕으로 다음 주 목표를 조정하는 주간 플래너">
+  <title>WeeklyPlanner — 나에게 맞는 한 주</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./js/engine.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="주 메뉴">
+      <div class="brand"><span class="brand-symbol">✳</span><span><strong>WeeklyPlanner</strong><small>my rhythm, my week.</small></span></div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="nav" aria-label="페이지 이동">
+        <button type="button" data-view="dashboard" class="nav-link active"><span>◫</span> 대시보드</button>
+        <button type="button" data-view="calendar" class="nav-link"><span>▦</span> 주간 일정</button>
+        <button type="button" data-view="activities" class="nav-link"><span>☷</span> 활동 관리</button>
+        <button type="button" data-view="logs" class="nav-link"><span>✓</span> 활동 기록</button>
+        <button type="button" data-view="insights" class="nav-link"><span>◷</span> 효율성 리포트</button>
+        <button type="button" data-view="notifications" class="nav-link"><span>♧</span> 알림 센터 <span id="nav-alert-count" class="nav-count" hidden></span></button>
+      </nav>
+      <div class="nav-label nav-bottom-label">PREFERENCES</div>
+      <nav class="nav"><button type="button" data-view="settings" class="nav-link"><span>⚙</span> 설정 및 고정 일정</button></nav>
+      <div class="side-note"><span class="side-note-icon">✦</span><b>작은 성취를 쌓는 한 주</b><p>계획을 완벽하게 지키는 것보다 나에게 맞게 조정하는 것이 중요해요.</p></div>
+      <div class="sidebar-footer">개인 데이터는 이 브라우저에 저장돼요.</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left"><span class="topbar-kicker">YOUR PERSONAL PLANNING SPACE</span><h1 id="page-title">대시보드</h1><p id="page-subtitle">나에게 맞는 현실적인 일주일을 만들어 보세요.</p></div>
+        <div class="topbar-actions"><span class="today-date" id="today-label"></span><button type="button" id="add-activity" class="button primary">＋ 활동 추가</button></div>
+      </header>
+      <div class="content" id="app-content" aria-live="polite"></div>
+      <footer class="footer"><span>© WeeklyPlanner · 규칙 기반 일정 추천 MVP</span><span>Google Calendar 없이 사용 가능 · npm 불필요</span></footer>
+    </main>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
