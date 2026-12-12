@@ -1,4 +1,4 @@
-# WeeklyPlanner — npm 없는 정적 웹 앱
+# WeeklyPlanner - 현실적인 성취율 반영 주간 플래너
 
 ## 실행
 `public/index.html`을 브라우저로 열면 됩니다. 저장소 동작이 브라우저에서 제한될 경우 Python 설치 후 프로젝트 폴더에서 `python -m http.server 8000 --directory public` 실행, http://localhost:8000 접속.
