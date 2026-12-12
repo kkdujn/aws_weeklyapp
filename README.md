@@ -1,6 +1,8 @@
 # WeeklyPlanner
 
-서비스: https://awsweeklyapp.vercel.app
+**[서비스 바로가기](https://awsweeklyapp.vercel.app)** | [GitHub 저장소](https://github.com/kkdujn/aws_weeklyapp)
+
+버전: v1.2.1 · 웹 서비스 Vercel 배포 완료 (최신 수정본 반영 여부는 별도 확인)
 
 > 계획은 현실적으로, 실천은 간편하게.
 
@@ -28,15 +30,16 @@ WeeklyPlanner는 활동 목표, 마감일, 필수 생활시간을 고려해 주�
 
 npm 설치, 외부 API 키 및 별도 백엔드가 필요하지 않습니다. 일정 추천은 LLM이 아닌 규칙 기반 알고리즘입니다.
 
-## 로컬 실행
+## 서비스 이용 방법
 
-프로젝트 루트에서 Python이 설치되어 있다면 다음 명령을 실행합니다.
+별도 설치나 로컬 서버 실행 없이 [WeeklyPlanner](https://awsweeklyapp.vercel.app)에 접속합니다.
 
-```bash
-python -m http.server 8000 --directory public
-```
+1. 활동명, 목표시간, 우선순위, 마감일 및 선호 시간대를 등록합니다.
+2. 필요한 고정 일정을 추가하고 주간 일정을 생성합니다.
+3. 활동을 수행한 후 목표 진행률과 실제 수행시간을 기록합니다.
+4. 주간 효율성 리포트를 확인하고 다음 주 추천 목표를 선택합니다.
 
-브라우저에서 [http://localhost:8000](http://localhost:8000)에 접속합니다. 종료는 터미널에서 Ctrl+C입니다. `public/index.html`을 직접 열 수도 있으나 확장 프로그램 연결 및 일관된 저장소 사용을 위해 HTTP 실행을 권장합니다.
+Chrome 확장 프로그램은 선택 사항이며, 웹 서비스만으로도 주요 기능을 이용할 수 있습니다.
 
 ## Chrome 확장 프로그램 설치
 
@@ -45,11 +48,11 @@ Chrome 116 이상을 사용합니다. 웹스토어 등록은 필요하지 않습
 1. 전체 프로젝트를 내려받고 압축을 해제합니다.
 2. Chrome에서 `chrome://extensions`를 열고 개발자 모드를 활성화합니다.
 3. **압축해제된 확장 프로그램을 로드**를 클릭하고 `extension/` 폴더를 선택합니다.
-4. WeeklyPlanner 웹 탭(로컬 HTTP 또는 배포 HTTPS 주소)을 열고 확장 아이콘을 클릭합니다.
+4. [WeeklyPlanner 웹 서비스](https://awsweeklyapp.vercel.app)를 열고 확장 아이콘을 클릭합니다.
 5. **현재 웹 연결**을 선택하고 해당 사이트 접근을 허용합니다.
 6. 오늘의 할 일을 확인하고 활동을 눌러 진행률과 수행시간을 저장합니다. 사이드 패널 버튼으로 옆에 일정을 표시할 수 있습니다.
 
-웹을 닫아도 마지막 동기화 일정과 기록을 사용할 수 있습니다. 대기 기록은 같은 웹 주소를 다시 열면 반영됩니다. 필수 일과와 고정 일정은 확장 화면에 표시하지 않습니다. 설정에서 정각/5/10/15분 전 알림을 선택하고 테스트 알림을 실행할 수 있습니다. Chrome이 실행 중이어야 하며 OS 알림 설정의 영향을 받습니다.
+웹을 닫아도 마지막 동기화 일정과 기록을 사용할 수 있습니다. 대기 기록은 같은 웹 주소를 다시 열면 반영됩니다. 필수 일과와 고정 일정은 확장 화면에 표시하지 않습니다. 활동을 펼쳐 0/25/50/75/100% 버튼 또는 직접 숫자 입력으로 진행률을 설정하고 실제 수행시간(분)을 별도로 저장합니다. 기록을 저장하면 100% 미만이어도 완료된 활동으로 이동하며, 저장된 달성률은 그대로 유지됩니다. 저장된 0% 기록도 미기록과 구분합니다. 기록한 활동은 남은 활동 수와 다음 일정 알림 대상에서 제외됩니다. 설정에서 정각/5/10/15분 전 알림을 선택하고 테스트 알림을 실행할 수 있습니다. Chrome이 실행 중이어야 하며 OS 알림 설정의 영향을 받습니다.
 
 확장 코드를 수정한 뒤에는 `chrome://extensions`에서 새로고침해야 합니다. GitHub에 push하는 것만으로 직접 설치된 확장 프로그램이 업데이트되지는 않습니다.
 
@@ -130,48 +133,36 @@ node scripts/verify-offline.mjs
 
 확장 프로그램만 검사하려면 `node scripts/verify-extension.mjs`를 실행합니다.
 
-2026-12-12 재검증: 알고리즘 12/12, JavaScript 문법, 확장 구성 및 연결 표식, Hook 모의 입력, MCP 통신·KB 조회 통과. 실제 브라우저 동작, Claude Code 실세션 Skill 및 MCP 연결, 새 버전의 Vercel 재배포는 별도 검증해야 합니다.
+2026-12-12 재검증: 단위 및 기록 분류 테스트 15/15, JavaScript 문법, 확장 구성 및 연결 표식, Hook 모의 입력, MCP 통신·KB 조회 통과. EC2의 Claude Code에서 MCP 도구와 CLAUDE.md 인식은 사용자 확인 완료 상태입니다. 실제 Skill 호출, Hook 자동 실행, MCP 도구 호출, 브라우저 동기화·알림 및 v1.2.1 재배포는 별도 검증이 필요합니다.
 
-## GitHub 및 Vercel 배포
+## 배포 및 업데이트
 
-GitHub에 빈 저장소를 만든 뒤 전체 프로젝트를 올립니다. `.claude/`, `.mcp.json`, `.githooks/`, `vercel.json`도 포함합니다.
+웹 서비스는 GitHub와 연결된 Vercel에 배포되어 있습니다.
 
-```bash
-git init
-git add .
-git commit -m "Initial WeeklyPlanner project"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/WeeklyPlanner.git
-git push -u origin main
-```
-
-기존 Git 저장소라면 초기화 및 remote 등록을 반복하지 않습니다.
-
-[Vercel](https://vercel.com/new)에서 GitHub 저장소를 Import합니다. 제공된 `vercel.json`에 맞춰 설정을 확인합니다.
-
-| 설정 | 값 |
+| 항목 | 설정 |
 |---|---|
-| Framework Preset | Other |
-| Root Directory | 프로젝트 루트 (`./`) |
-| Build Command | 없음 |
-| Install Command | 없음 |
-| Output Directory | public |
+| 공개 서비스 | https://awsweeklyapp.vercel.app |
+| 저장소 | https://github.com/kkdujn/aws_weeklyapp |
+| 개발 환경 | AWS EC2 / 개인 PC |
+| Production Branch | main (Vercel 설정에서 확인) |
+| 배포 대상 | public/ |
+| Framework | Other, 빌드 및 패키지 설치 없음 |
 
-Deploy 후 발급된 HTTPS 주소에 접속하고 확장 프로그램을 해당 주소에 다시 연결합니다. 공개 URL: https://awsweeklyapp.vercel.app
-
-### 수정 및 재배포
+기존 저장소를 clone한 작업 폴더에서 변경사항을 관리합니다. 다른 환경에서 작업을 시작하기 전에는 `git pull`로 최신 코드를 가져옵니다. 수정 파일을 적용하고 테스트한 뒤 아래와 같이 업로드합니다.
 
 ```bash
+git status
+node scripts/verify-offline.mjs
 git add .
 git commit -m "Update WeeklyPlanner"
-git push
+git push origin main
 ```
 
-GitHub와 연결된 Vercel의 Production Branch에 push하면 자동 재배포됩니다. 확장 프로그램은 별도로 새로고침합니다.
+Vercel은 연결된 Production Branch의 변경을 감지하여 자동 배포합니다. 배포 성공 여부는 Vercel 대시보드에서 확인합니다. 기존 서비스 URL은 유지됩니다. 직접 설치한 Chrome 확장 프로그램은 새 `extension/` 파일을 적용하고 `chrome://extensions`에서 별도로 새로고침합니다.
 
 ## 데이터 및 제한 사항
 
-- 데이터는 동일 브라우저의 동일 사이트 주소에 저장됩니다. localhost와 Vercel 주소는 저장소가 다릅니다.
+- 데이터는 동일 브라우저의 동일 사이트 주소에 저장됩니다. 다른 사이트 주소나 브라우저의 데이터는 자동 이전되지 않습니다.
 - 서버 DB, 계정 및 기기 간 동기화는 지원하지 않습니다. JSON 백업 및 복원 기능을 지원합니다.
 - 확장 프로그램은 사용자가 연결한 웹 주소와만 데이터를 교환하며 진행률 및 수행시간을 양쪽에서 기록합니다.
 - 외부 캘린더, 서버 푸시, LLM API를 사용하지 않습니다.
@@ -180,6 +171,3 @@ GitHub와 연결된 Vercel의 Production Branch에 push하면 자동 재배포�
 ## 프로젝트 기획서
 
 [최종 프로젝트 기획서](docs/PROJECT_PLAN.md)
-
-### v1.2.1 기록 분류
-기록을 저장하면 진행률과 관계없이 완료된 활동으로 이동합니다. 목표 달성률은 입력값 그대로 유지하며, 기록한 활동은 다음 일정 알림과 남은 활동 개수에서 제외합니다.
