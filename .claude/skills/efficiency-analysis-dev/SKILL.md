@@ -10,5 +10,7 @@ disable-model-invocation: true
 3. MCP 도구 `score_urgency` 및 `preview_week`를 사용해 알고리즘 상태를 점검합니다.
 4. `analyzeEfficiency`, `recommendedTargets`, `effectiveTargetMinutes`, `carryover`, `generatePlan`을 확인/개선합니다.
 5. 표본이 너무 적은 경우, 초과달성, 미완료 시간, 마감 이후 배치 여부에 대한 테스트를 작성합니다.
-6. 보수적·현실적·도전적 선택 후 다음주 화면과 일정이 변화하는지 확인합니다.
+6. 이월·기존 목표 유지·현실적 목표 조정 선택 후 다음주 화면과 일정이 변화하는지 확인합니다.
 7. `node scripts/verify-offline.mjs`; 완료 증거를 KB phase-checklist에 반영합니다.
+
+- v1.5.2: 별도 주간 마무리 메뉴를 제거하고 효율성 리포트에 활동별 계획·실제·미수행 시간, 시간 이행률, 다음 주 목표 선택 및 배치 미리보기를 통합한다. 명시적인 실제 수행량 기반 선택은 기록이 있을 때 0분도 허용하고, 기록이 없으면 기본 목표를 유지한다. 기존 추천 함수는 호환용으로 남긴다.

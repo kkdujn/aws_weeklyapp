@@ -193,9 +193,9 @@ globalThis.WeeklyPlannerEngine = {progressRatio,DEFAULT_SETTINGS,COLORS,pad,minu
 
 function reviewWeek(activities, plan, logs) {
  const byId=new Map(logs.map(l=>[l.blockId,l]));
- return activities.map(a=>{const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);const planned=blocks.reduce((s,b)=>s+b.end-b.start,0);const actual=blocks.reduce((s,b)=>s+Math.max(0,byId.get(b.id)?.actualMinutes||0),0);const missing=blocks.reduce((s,b)=>s+Math.max(0,b.end-b.start-(byId.get(b.id)?.actualMinutes||0)-(plan.transferred?.[b.id]||0)),0)+(plan.unplanned?.[a.id]||0);return {id:a.id,name:a.name,base:Math.round(a.targetHours*60),planned,actual,missing,recorded:blocks.filter(b=>byId.has(b.id)).length};});
+ return activities.map(a=>{const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);const planned=blocks.reduce((s,b)=>s+b.end-b.start,0);const actual=blocks.reduce((s,b)=>s+Math.max(0,byId.get(b.id)?.actualMinutes||0),0);const missing=blocks.reduce((s,b)=>s+Math.max(0,b.end-b.start-(byId.get(b.id)?.actualMinutes||0)-(plan.transferred?.[b.id]||0)),0)+(plan.unplanned?.[a.id]||0);return {id:a.id,name:a.name,base:Math.round(a.targetHours*60),planned:planned+(plan.unplanned?.[a.id]||0),actual,missing,recorded:blocks.filter(b=>byId.has(b.id)).length};});
 }
-function nextTargets(rows, choices){return Object.fromEntries(rows.map(r=>[r.id,choices[r.id]==='carry'?r.base+r.missing:choices[r.id]==='adaptive'&&r.recorded?Math.max(30,Math.round(r.actual)):r.base]));}
+function nextTargets(rows, choices){return Object.fromEntries(rows.map(r=>[r.id,choices[r.id]==='carry'?r.base+r.missing:choices[r.id]==='adaptive'&&r.recorded?Math.max(0,Math.round(r.actual)):r.base]));}
 function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='week'){
  const date=dateKey(now),minute=now.getHours()*60+now.getMinutes(), logged=new Map(logs.map(l=>[l.blockId,l]));
  const past=b=>b.date<date||(b.date===date&&b.start<=minute);
