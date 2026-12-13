@@ -17,6 +17,7 @@ try{
  const urgency=await call('tools/call',{name:'score_urgency',arguments:{name:'project',priority:'HIGH',targetHours:20,deadline:'2026-12-16',today:'2026-12-14'}});if(!urgency.result?.content?.[0]?.text?.includes('400'))throw new Error('Urgency check failed');
  const week=await call('tools/call',{name:'preview_week',arguments:{weekStart:'2026-12-14'}});if(!week.result?.content?.[0]?.text?.includes('scheduled'))throw new Error('Week preview failed');
  const calendar=await call('tools/call',{name:'read_knowledge',arguments:{name:'calendar'}});if(!calendar.result?.content?.[0]?.text?.includes('ICS'))throw Error('Calendar KB retrieval failed');
+ const review=await call('tools/call',{name:'read_knowledge',arguments:{name:'review-rewards'}});if(!review.result?.content?.[0]?.text?.includes('미수행 시간'))throw Error('Review KB retrieval failed');
  const fixed=await call('tools/call',{name:'preview_week',arguments:{weekStart:'2026-12-14',external:[{id:'test',title:'calendar fixture',date:'2026-12-14',start:540,end:720}]}});const parsed=JSON.parse(fixed.result.content[0].text);if(parsed.external[0]?.id!=='external-test'||parsed.preview.some(b=>b.date==='2026-12-14'&&b.start<720&&b.end>540))throw Error('Calendar preview failed');
  console.log('✅ MCP stdio initialize / tools-list / status / KB / urgency / weekly-preview 통과 (4 tools)');
 }finally{rl.close();child.kill();}

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import '../public/js/engine.js';
 const {generatePlan,urgencyScore,DEFAULT_SETTINGS,startOfWeek,dateKey}=globalThis.WeeklyPlannerEngine;
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const kbNames=['architecture','coding-guidelines','phase-checklist','algorithms','deployment','extension','calendar'];
+const kbNames=['architecture','coding-guidelines','phase-checklist','algorithms','deployment','extension','calendar','review-rewards'];
 const tools=[
   {name:'project_status',description:'Check which WeeklyPlanner project documentation and dev automation are present.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'read_knowledge',description:'Read an approved WeeklyPlanner Knowledge Base document (no arbitrary file access).',inputSchema:{type:'object',properties:{name:{type:'string',enum:kbNames}},required:['name'],additionalProperties:false}},

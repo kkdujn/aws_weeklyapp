@@ -82,7 +82,7 @@ function effectiveTargetMinutes(a, mode, history) {
     return Math.max(30, Math.round(range[mode] * 60));
 }
 /** Deterministic greedy scheduler: required blocks first; deadline before priority; never double-books. */
-function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, external = [], mode = 'original', logs = [], carry = {}, preserved = []) {
+function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, external = [], mode = 'original', logs = [], carry = {}, preserved = [], options = {}) {
     const dates = getWeekDates(weekStart);
     const blocks = [];
     const conflicts = [];
@@ -124,14 +124,14 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
     }
     const sorted = [...activities].sort((a, b) => urgencyScore(b, weekStart) - urgencyScore(a, weekStart));
     for (const activity of sorted) {
-        let remain = effectiveTargetMinutes(activity, mode, logs) + Math.min(Math.max(0, carry[activity.id] ?? 0), 120) - preserved.filter(b=>b.activityId===activity.id&&dates.includes(b.date)).reduce((sum,b)=>sum+b.end-b.start,0);
+        let remain = (options.targets?.[activity.id] ?? (effectiveTargetMinutes(activity, mode, logs) + Math.min(Math.max(0, carry[activity.id] ?? 0), 120))) - preserved.filter(b=>b.activityId===activity.id&&dates.includes(b.date)).reduce((sum,b)=>sum+b.end-b.start,0);
         const session = Math.max(30, Math.round(activity.minSessionMinutes / 30) * 30 || 60);
         // At most one session from the activity per day in each pass; retry if time remains.
         let attempts = 0;
         while (remain > 0 && attempts < 75) {
             attempts++;
             const possible = dates.filter(d => !activity.deadline || d <= activity.deadline)
-                .filter(d => dailyMinutes[d] < settings.maxWorkMinutes);
+                .filter(d => dailyMinutes[d] < settings.maxWorkMinutes && (!options.fromDate || d >= options.fromDate) && (!options.toDate || d <= options.toDate));
             if (!possible.length)
                 break;
             possible.sort((a, b) => dailyMinutes[a] - dailyMinutes[b] || a.localeCompare(b));
@@ -139,9 +139,9 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
             for (const date of possible) {
                 const canSpend = settings.maxWorkMinutes - dailyMinutes[date] - settings.bufferMinutes;
                 const duration = Math.min(remain, session, Math.floor(canSpend / 30) * 30);
-                if (duration < 30)
+                if (duration < 1)
                     continue;
-                const start = findSlot(blocks.filter(b => b.date === date), activity.preferredSlot, duration, settings);
+                const start = findSlot(blocks.filter(b => b.date === date), activity.preferredSlot, duration, date === options.fromDate ? {...settings,wakeTime:Math.max(settings.wakeTime,options.fromMinute||0)} : settings);
                 if (start === undefined)
                     continue;
                 blocks.push({ id: `plan-${date}-${activity.id}-${start}`, activityId: activity.id, date, start, end: start + duration, fixed: false, title: activity.name, color: activity.color });
@@ -156,7 +156,7 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
         if (remain > 0)
             unplanned[activity.id] = remain;
     }
-    return { weekStart, blocks: blocks.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start), unplanned, conflicts, carry, generatedAt: new Date().toISOString(), mode, targetCounts };
+    return { weekStart, blocks: blocks.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start), unplanned, conflicts, carry, generatedAt: new Date().toISOString(), mode, targetCounts, customTargets:options.targets, transferred:options.transferred };
 }
 function logCompletion(plan, logs) {
     const flexible = plan.blocks.filter(b => !b.fixed);
@@ -190,3 +190,18 @@ function notifications(activities, today) {
 
 // Shared in browsers (classic script) and Node.js (MCP/tests); no npm or bundling required.
 globalThis.WeeklyPlannerEngine = {progressRatio,DEFAULT_SETTINGS,COLORS,pad,minutesToTime,timeToMinutes,parseLocal,dateKey,addDays,startOfWeek,daysBetween,getWeekDates,deadlineDays,urgencyScore,fixedBlocks,overlaps,findSlot,analyzeEfficiency,recommendedTargets,effectiveTargetMinutes,generatePlan,logCompletion,carryover,notifications};
+
+function reviewWeek(activities, plan, logs) {
+ const byId=new Map(logs.map(l=>[l.blockId,l]));
+ return activities.map(a=>{const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);const planned=blocks.reduce((s,b)=>s+b.end-b.start,0);const actual=blocks.reduce((s,b)=>s+Math.max(0,byId.get(b.id)?.actualMinutes||0),0);const missing=blocks.reduce((s,b)=>s+Math.max(0,b.end-b.start-(byId.get(b.id)?.actualMinutes||0)-(plan.transferred?.[b.id]||0)),0)+(plan.unplanned?.[a.id]||0);return {id:a.id,name:a.name,base:Math.round(a.targetHours*60),planned,actual,missing,recorded:blocks.filter(b=>byId.has(b.id)).length};});
+}
+function nextTargets(rows, choices){return Object.fromEntries(rows.map(r=>[r.id,choices[r.id]==='carry'?r.base+r.missing:choices[r.id]==='adaptive'&&r.recorded?Math.max(30,Math.round(r.actual)):r.base]));}
+function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='week'){
+ const date=dateKey(now),minute=now.getHours()*60+now.getMinutes(), logged=new Map(logs.map(l=>[l.blockId,l]));
+ const past=b=>b.date<date||(b.date===date&&b.start<=minute);
+ const preserved=plan.blocks.filter(b=>!b.fixed&&(past(b)||logged.has(b.id)||(scope==='today'&&b.date!==date)));
+ const transferred={...plan.transferred};
+ const targets={};for(const a of activities){const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);targets[a.id]=blocks.reduce((sum,b)=>sum+b.end-b.start,0)+(plan.unplanned?.[a.id]||0);if(scope==='week')for(const b of preserved.filter(b=>b.activityId===a.id&&past(b)&& (b.date<date||b.end<=minute||logged.has(b.id)))){const missing=Math.max(0,b.end-b.start-(logged.get(b.id)?.actualMinutes||0)-(transferred[b.id]||0));targets[a.id]+=missing;transferred[b.id]=(transferred[b.id]||0)+missing;}}
+ const result=generatePlan(activities,plan.weekStart,settings,external,plan.mode,logs,plan.carry,preserved,{targets,fromDate:date,fromMinute:minute,toDate:scope==='today'?date:undefined});result.transferred=transferred;return result;
+}
+Object.assign(globalThis.WeeklyPlannerEngine,{reviewWeek,nextTargets,rescheduleRemaining});

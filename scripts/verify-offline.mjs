@@ -7,7 +7,7 @@ const commands=[
  ['JavaScript syntax (browser app)',['--check','public/js/app.js']],
  ['Google Calendar syntax',['--check','public/js/google-calendar.js']],
  ['Calendar syntax',['--check','public/js/calendar.js']],
- ['Unit tests',['--test','tests/engine.test.mjs','tests/extension-recorded.test.mjs','tests/calendar.test.mjs']],
+ ['Unit tests',['--test','tests/engine.test.mjs','tests/extension-recorded.test.mjs','tests/calendar.test.mjs','tests/review.test.mjs']],
  ['Claude Hook smoke test',['scripts/test-hooks.mjs']],
  ['MCP JSON-RPC smoke test',['scripts/test-mcp.mjs']]
 ];
