@@ -40,12 +40,12 @@ function availableWorkMinutes(date, settings, external) {
 }
 const slotBands = { morning: [[7 * 60, 12 * 60]], afternoon: [[12 * 60, 18 * 60]], evening: [[18 * 60, 23 * 60]], any: [] };
 function overlaps(a, b) { return a.start < b.end && b.start < a.end; }
-function findSlot(blocks, preferred, minutes, settings) {
+function findSlot(blocks, preferred, minutes, settings, step=30) {
     const allowedStart = settings.wakeTime;
     const allowedEnd = settings.sleepStart;
-    const bands = [...slotBands[preferred], [allowedStart, allowedEnd]];
+    const bands = [...(slotBands[preferred]||[]), [allowedStart, allowedEnd]];
     for (const [lo, hi] of bands) {
-        for (let start = Math.ceil(Math.max(lo, allowedStart) / 30) * 30; start + minutes <= Math.min(hi, allowedEnd); start += 30) {
+        for (let start = Math.ceil(Math.max(lo, allowedStart) / step) * step; start + minutes <= Math.min(hi, allowedEnd); start += step) {
             const candidate = { start, end: start + minutes };
             if (!blocks.some(block => overlaps(candidate, block)))
                 return start;
@@ -118,7 +118,7 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
         const session = Math.max(30, Math.round(activity.minSessionMinutes / 30) * 30 || 60);
         // At most one session from the activity per day in each pass; retry if time remains.
         let attempts = 0;
-        while (remain > 0 && attempts < 75) {
+        while (remain > 0 && attempts < 500) {
             attempts++;
             const possible = dates.filter(d => !activity.deadline || d <= activity.deadline)
                 .filter(d => dailyMinutes[d] < availableWorkMinutes(d,settings,external) && (!options.fromDate || d >= options.fromDate) && (!options.toDate || d <= options.toDate));
@@ -128,10 +128,12 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
             let placed = false;
             for (const date of possible) {
                 const canSpend = availableWorkMinutes(date,settings,external) - dailyMinutes[date];
-                const duration = Math.min(remain, session, Math.floor(canSpend / 30) * 30);
-                if (duration < 1)
-                    continue;
-                const start = findSlot(blocks.filter(b => b.date === date), activity.preferredSlot, duration, date === options.fromDate ? {...settings,wakeTime:Math.max(settings.wakeTime,options.fromMinute||0)} : settings);
+                let duration = Math.min(remain, session, Math.floor(canSpend / 30) * 30);
+                if (duration < 1) duration=Math.min(remain,session,canSpend);
+                if(duration<1)continue;
+                const dayBlocks=blocks.filter(b=>b.date===date), daySettings=date===options.fromDate?{...settings,wakeTime:Math.max(settings.wakeTime,options.fromMinute||0)}:settings;
+                let start=findSlot(dayBlocks,activity.preferredSlot,duration,daySettings);
+                if(start===undefined){for(let n=Math.min(duration,30);n>=Math.min(15,remain,canSpend);n--){start=findSlot(dayBlocks,activity.preferredSlot,n,daySettings,1);if(start!==undefined){duration=n;break;}}}
                 if (start === undefined)
                     continue;
                 blocks.push({ id: `plan-${date}-${activity.id}-${start}`, activityId: activity.id, date, start, end: start + duration, fixed: false, title: activity.name, color: activity.color });
@@ -193,7 +195,7 @@ function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='w
  const preserved=plan.blocks.filter(b=>!b.fixed&&(past(b)||logged.has(b.id)||(scope==='today'&&b.date!==date)));
  const transferred={...plan.transferred};
  const targets={};for(const a of activities){const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);targets[a.id]=blocks.reduce((sum,b)=>sum+b.end-b.start,0)+(plan.unplanned?.[a.id]||0);if(scope==='week')for(const b of preserved.filter(b=>b.activityId===a.id&&past(b)&& (b.date<date||b.end<=minute||logged.has(b.id)))){const missing=Math.max(0,b.end-b.start-(logged.get(b.id)?.actualMinutes||0)-(transferred[b.id]||0));targets[a.id]+=missing;transferred[b.id]=(transferred[b.id]||0)+missing;}}
- const result=generatePlan(activities,plan.weekStart,settings,external,plan.mode,logs,plan.carry,preserved,{targets,fromDate:date,fromMinute:minute,toDate:scope==='today'?date:undefined});result.transferred=transferred;return result;
+ const result=generatePlan(activities,plan.weekStart,settings,external,plan.mode,logs,plan.carry,preserved,{targets,fromDate:date,fromMinute:minute,toDate:scope==='today'?date:undefined});result.transferred=transferred;return {...result,capacityReduced:plan.capacityReduced,capacityDecision:plan.capacityDecision,incomingCapacity:plan.incomingCapacity};
 }
 Object.assign(globalThis.WeeklyPlannerEngine,{reviewWeek,adaptiveTarget,nextTargets,rescheduleRemaining});
 
@@ -208,3 +210,11 @@ function displaySessions(blocks){
  return groups;
 }
 Object.assign(globalThis.WeeklyPlannerEngine,{displaySessions});
+
+// Reduce only the portion that cannot fit, preserving the base activity goals.
+function resolveCapacity(plan, activities){
+ const reduced={...(plan.capacityReduced||{})},targets={...plan.customTargets};
+ for(const a of activities){const missing=plan.unplanned?.[a.id]||0;if(!missing)continue;const allocated=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id).reduce((n,b)=>n+b.end-b.start,0);targets[a.id]=allocated;reduced[a.id]=(reduced[a.id]||0)+missing;}
+ return {...plan,customTargets:targets,capacityReduced:reduced,unplanned:{}};
+}
+Object.assign(globalThis.WeeklyPlannerEngine,{resolveCapacity});
