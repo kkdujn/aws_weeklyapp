@@ -2,7 +2,7 @@
 
 **[서비스 바로가기](https://awsweeklyapp.vercel.app)** | [GitHub 저장소](https://github.com/kkdujn/aws_weeklyapp)
 
-버전: v1.2.1 · 웹 서비스 Vercel 배포 완료 (최신 수정본 반영 여부는 별도 확인)
+버전: v1.4.0 · 웹 서비스 Vercel 배포 완료 (최신 수정본 반영 여부는 별도 확인)
 
 > 계획은 현실적으로, 실천은 간편하게.
 
@@ -133,7 +133,7 @@ node scripts/verify-offline.mjs
 
 확장 프로그램만 검사하려면 `node scripts/verify-extension.mjs`를 실행합니다.
 
-2026-12-12 재검증: 단위 및 기록 분류 테스트 15/15, JavaScript 문법, 확장 구성 및 연결 표식, Hook 모의 입력, MCP 통신·KB 조회 통과. EC2의 Claude Code에서 MCP 도구와 CLAUDE.md 인식은 사용자 확인 완료 상태입니다. 실제 Skill 호출, Hook 자동 실행, MCP 도구 호출, 브라우저 동기화·알림 및 v1.2.1 재배포는 별도 검증이 필요합니다.
+2026-12-13 재검증: 단위 및 기록 분류 테스트 24/24 (v1.3 기준), JavaScript 문법, 확장 구성 및 연결 표식, Hook 모의 입력, MCP 통신·KB 조회 통과. EC2의 Claude Code에서 MCP 도구와 CLAUDE.md 인식은 사용자 확인 완료 상태입니다. 실제 Skill 호출, Hook 자동 실행, MCP 도구 호출, 브라우저 동기화·알림 및 v1.4.0 재배포는 별도 검증이 필요합니다.
 
 ## 배포 및 업데이트
 
@@ -165,9 +165,18 @@ Vercel은 연결된 Production Branch의 변경을 감지하여 자동 배포합
 - 데이터는 동일 브라우저의 동일 사이트 주소에 저장됩니다. 다른 사이트 주소나 브라우저의 데이터는 자동 이전되지 않습니다.
 - 서버 DB, 계정 및 기기 간 동기화는 지원하지 않습니다. JSON 백업 및 복원 기능을 지원합니다.
 - 확장 프로그램은 사용자가 연결한 웹 주소와만 데이터를 교환하며 진행률 및 수행시간을 양쪽에서 기록합니다.
-- 외부 캘린더, 서버 푸시, LLM API를 사용하지 않습니다.
+- 외부 캘린더 API 자동 동기화, 서버 푸시, LLM API를 사용하지 않습니다.
 - 실제 서비스 효과 및 개발 시간 단축은 아직 사용자 실험으로 검증되지 않았습니다.
 
 ## 프로젝트 기획서
 
 [최종 프로젝트 기획서](docs/PROJECT_PLAN.md)
+
+
+## Google Calendar 단방향 연동 (v1.4.0)
+
+- [서비스](https://awsweeklyapp.vercel.app)의 주간 일정에서 대상 주를 선택하고 Google 계정 연결 및 일정 가져오기를 누릅니다. 기본 캘린더의 바쁜 일정만 조회하며 반복 일정은 Google API에서 확장합니다.
+- 가져온 일정은 고정 일정으로 우선 배치하고 미기록 활동을 재배치합니다. 기록된 블록은 보존하며 충돌은 경고합니다. 재조회는 선택 주의 이전 캘린더 일정을 교체합니다. ICS 가져오기는 대체 수단으로 유지합니다.
+- Google 원본 일정 수정, 내보내기 및 등록 UI는 제공하지 않습니다. OAuth 읽기 전용 권한만 사용하며 토큰은 메모리에만 보관합니다. 연결 해제 시 가져온 일정은 브라우저에 남습니다.
+- 개발자 Google Cloud 설정: Calendar API, 외부 테스트 사용자, calendar.events.readonly, 승인된 JavaScript 원본 https://awsweeklyapp.vercel.app. Client ID만 사용하고 Client Secret은 사용하지 않습니다.
+- 기본 캘린더 외의 보조 캘린더 및 백그라운드 자동 동기화는 미지원. 브라우저에서 인증 및 실제 일정 조회 검증 필요.

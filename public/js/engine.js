@@ -82,16 +82,36 @@ function effectiveTargetMinutes(a, mode, history) {
     return Math.max(30, Math.round(range[mode] * 60));
 }
 /** Deterministic greedy scheduler: required blocks first; deadline before priority; never double-books. */
-function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, external = [], mode = 'original', logs = [], carry = {}) {
+function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, external = [], mode = 'original', logs = [], carry = {}, preserved = []) {
     const dates = getWeekDates(weekStart);
-    const blocks = dates.flatMap(d => fixedBlocks(d, settings));
+    const blocks = [];
+    const conflicts = [];
     for (const item of external) {
         if (!dates.includes(item.date) || item.end <= item.start)
             continue;
         blocks.push({ id: `external-${item.id}`, activityId: 'external', date: item.date, start: item.start, end: item.end, fixed: true, title: item.title, color: '#d1d8df' });
     }
+    for(let i=0;i<blocks.length;i++) for(let j=i+1;j<blocks.length;j++) if(blocks[i].date===blocks[j].date&&overlaps(blocks[i],blocks[j])) conflicts.push(`${blocks[i].date} ${blocks[i].title} / ${blocks[j].title}: 고정 일정끼리 겹칩니다.`);
+    // Imported/external time is immutable. Keep recorded activity history even if a newly imported event overlaps it.
+    for (const b of preserved.filter(b=>dates.includes(b.date)&&!b.fixed)) {
+        if(blocks.some(x=>x.date===b.date&&overlaps(x,b))) conflicts.push(`${b.date} ${b.title}: 기존 수행 기록과 고정 일정이 겹칩니다.`);
+        blocks.push(b);
+    }
+    for (const date of dates) {
+        for (const b of fixedBlocks(date,settings)) {
+            const occupied=()=>blocks.filter(x=>x.date===date);
+            if(!occupied().some(x=>overlaps(x,b))){blocks.push(b);continue;}
+            // Move meals/hygiene to nearest available waking slot; never silently shorten sleep.
+            const length=b.end-b.start;
+            const candidates=[];
+            if(b.title!=='수면') for(let t=settings.wakeTime;t+length<=settings.sleepStart;t+=15) if(!occupied().some(x=>overlaps(x,{start:t,end:t+length}))) candidates.push(t);
+            candidates.sort((a,c)=>Math.abs(a-b.start)-Math.abs(c-b.start)||a-c);
+            if(candidates.length) blocks.push({...b,start:candidates[0],end:candidates[0]+length});
+            else {conflicts.push(`${date} ${b.title}: 고정 일정과 충돌하여 생활시간을 직접 조정해 주세요.`);}
+        }
+    }
     // Reserve a breathing-space buffer per day, avoiding over-optimistic packed schedules.
-    const dailyMinutes = Object.fromEntries(dates.map(d => [d, 0]));
+    const dailyMinutes = Object.fromEntries(dates.map(d => [d, preserved.filter(b=>b.date===d&&!b.fixed).reduce((sum,b)=>sum+b.end-b.start,0)]));
     const unplanned = {};
     const targetCounts = {};
     for (const activity of activities) {
@@ -104,7 +124,7 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
     }
     const sorted = [...activities].sort((a, b) => urgencyScore(b, weekStart) - urgencyScore(a, weekStart));
     for (const activity of sorted) {
-        let remain = effectiveTargetMinutes(activity, mode, logs) + Math.min(Math.max(0, carry[activity.id] ?? 0), 120);
+        let remain = effectiveTargetMinutes(activity, mode, logs) + Math.min(Math.max(0, carry[activity.id] ?? 0), 120) - preserved.filter(b=>b.activityId===activity.id&&dates.includes(b.date)).reduce((sum,b)=>sum+b.end-b.start,0);
         const session = Math.max(30, Math.round(activity.minSessionMinutes / 30) * 30 || 60);
         // At most one session from the activity per day in each pass; retry if time remains.
         let attempts = 0;
@@ -136,7 +156,7 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
         if (remain > 0)
             unplanned[activity.id] = remain;
     }
-    return { weekStart, blocks: blocks.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start), unplanned, generatedAt: new Date().toISOString(), mode, targetCounts };
+    return { weekStart, blocks: blocks.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start), unplanned, conflicts, carry, generatedAt: new Date().toISOString(), mode, targetCounts };
 }
 function logCompletion(plan, logs) {
     const flexible = plan.blocks.filter(b => !b.fixed);

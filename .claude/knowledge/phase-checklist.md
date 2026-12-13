@@ -30,3 +30,6 @@
 - [ ] Claude Code 실세션에서 각 Skill 호출 시연 (CLI 로그인 필요)
 - [ ] Claude Code 실세션에서 MCP `/mcp` 연결 시연 (CLI 로그인 필요)
 - [ ] 브라우저 Safari/Firefox 실제 환경 테스트
+
+## 캘린더 파일 연동
+외부 일정 우선 배치 및 ICS 처리 기준은 `calendar.md` 참조. API/OAuth/자동 동기화 제외. 실제 브라우저 확인은 별도 필요.
