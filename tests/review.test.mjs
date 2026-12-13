@@ -9,3 +9,5 @@ test('adaptive retains 70% floor even with zero recorded minutes; no record keep
 test('review includes unscheduled target minutes',()=>{const p={blocks:[],unplanned:{study:240}};const r=E.reviewWeek([a],p,[])[0];assert.equal(r.planned,240);assert.equal(r.missing,240);});
 
 test("adaptive closes half the gap, never exceeds baseline, and uses a stable floor",()=>{for(const [actual,expected] of [[420,510],[300,450],[120,420],[0,420],[600,600],[720,600]])assert.equal(E.adaptiveTarget({base:600,actual,recorded:1}),expected);assert.equal(E.adaptiveTarget({base:600,actual:0,recorded:0}),600);});
+
+test('display sessions merge adjacent same activity without mutating IDs or source',()=>{const a={id:'a',activityId:'read',date:w,start:780,end:810},b={...a,id:'b',start:810,end:840},c={...a,id:'c',start:850,end:880},d={...a,id:'d',activityId:'other',start:880,end:900},e={...a,id:'e',fixed:true,start:900,end:930};const result=E.displaySessions([b,a,c,d,e]);assert.equal(result.length,4);assert.deepEqual(result[0].sessionIds,['a','b']);assert.equal(result[0].end,840);assert.equal(a.end,810);});

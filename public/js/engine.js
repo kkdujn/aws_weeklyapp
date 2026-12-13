@@ -196,3 +196,15 @@ function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='w
  const result=generatePlan(activities,plan.weekStart,settings,external,plan.mode,logs,plan.carry,preserved,{targets,fromDate:date,fromMinute:minute,toDate:scope==='today'?date:undefined});result.transferred=transferred;return result;
 }
 Object.assign(globalThis.WeeklyPlannerEngine,{reviewWeek,adaptiveTarget,nextTargets,rescheduleRemaining});
+
+// Display-only grouping: retain original IDs and logs for each session.
+function displaySessions(blocks){
+ const groups=[];
+ for(const b of [...blocks].sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start||a.end-b.end)){
+  const last=groups.at(-1);
+  if(last&&!last.fixed&&!b.fixed&&last.activityId===b.activityId&&last.date===b.date&&last.end===b.start){last.end=b.end;last.sessionIds.push(b.id);}
+  else groups.push({...b,sessionIds:[b.id]});
+ }
+ return groups;
+}
+Object.assign(globalThis.WeeklyPlannerEngine,{displaySessions});
