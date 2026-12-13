@@ -18,3 +18,12 @@ test('alarm candidates exclude saved partial records and fixed tasks',()=>{
  const result=eligible({blocks:[{id:'a',progressPercent:50},{id:'b',progressPercent:0},{id:'c',fixed:true},{id:'d',progressPercent:0}]},{d:{recorded:true,progressPercent:0}});
  assert.equal(JSON.stringify(result.map(b=>b.id)), '["b"]');
 });
+
+for(const file of ['extension/popup.js','public/js/app.js']){
+ const source=readFileSync(file,'utf8');
+ const estimate=vm.runInNewContext('('+source.match(/function estimatedMinutes\(planned,pct\)\{[^\n]+\}/)[0]+')');
+ test(`${file}: percentage estimates planned minutes`,()=>{
+  for(const [pct,minutes] of [[0,0],[25,15],[50,30],[75,45],[100,60]])assert.equal(estimate(60,pct),minutes);
+  assert.equal(estimate(120,100),120);assert.equal(estimate(30,25),8);
+ });
+}
