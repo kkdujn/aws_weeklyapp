@@ -27,13 +27,16 @@ function urgencyScore(a, reference, remainingMinutes) {
         score += 400;
     return score;
 }
-function fixedBlocks(date, settings) {
-    const specs = [
-        ['수면', 0, settings.wakeTime, '#b7bad5'], ['아침 식사', Math.max(7 * 60, settings.wakeTime), Math.max(7 * 60, settings.wakeTime) + 30, '#d7d4e9'],
-        ['점심 식사', 12 * 60, 13 * 60, '#d7d4e9'], ['저녁 식사', 19 * 60, 20 * 60, '#d7d4e9'],
-        ['개인위생', 20 * 60, 21 * 60, '#c9d7df'], ['수면', settings.sleepStart, 1440, '#b7bad5']
-    ];
-    return specs.filter(([, s, e]) => e > s).map(([title, start, end, color], i) => ({ id: `fixed-${date}-${i}`, activityId: 'required', date, start, end, fixed: true, title, color }));
+// Legacy API: no automatic lifestyle blocks are generated.
+function fixedBlocks() { return []; }
+function removeLifestyleBlocks(plan) {
+    return {...plan, blocks: plan.blocks.filter(b => b.activityId !== 'required'), conflicts: (plan.conflicts || []).filter(c => !/ (수면|아침 식사|점심 식사|저녁 식사|개인위생): 고정 일정과 충돌하여/.test(c))};
+}
+function availableWorkMinutes(date, settings, external) {
+    const intervals = external.filter(b=>b.date===date).map(b=>[Math.max(settings.wakeTime,b.start),Math.min(settings.sleepStart,b.end)]).filter(([s,e])=>e>s).sort((a,b)=>a[0]-b[0]);
+    let occupied=0, end=settings.wakeTime;
+    for(const [s,e] of intervals){occupied+=Math.max(0,e-Math.max(s,end));end=Math.max(end,e);}
+    return Math.max(0,Math.min(settings.maxWorkMinutes,settings.sleepStart-settings.wakeTime-occupied-settings.bufferMinutes));
 }
 const slotBands = { morning: [[7 * 60, 12 * 60]], afternoon: [[12 * 60, 18 * 60]], evening: [[18 * 60, 23 * 60]], any: [] };
 function overlaps(a, b) { return a.start < b.end && b.start < a.end; }
@@ -81,7 +84,7 @@ function effectiveTargetMinutes(a, mode, history) {
     const range = recommendedTargets(a.targetHours, stat.ratio);
     return Math.max(30, Math.round(range[mode] * 60));
 }
-/** Deterministic greedy scheduler: required blocks first; deadline before priority; never double-books. */
+/** Deterministic greedy scheduler: external blocks first; deadline before priority; never double-books. */
 function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, external = [], mode = 'original', logs = [], carry = {}, preserved = [], options = {}) {
     const dates = getWeekDates(weekStart);
     const blocks = [];
@@ -96,19 +99,6 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
     for (const b of preserved.filter(b=>dates.includes(b.date)&&!b.fixed)) {
         if(blocks.some(x=>x.date===b.date&&overlaps(x,b))) conflicts.push(`${b.date} ${b.title}: 기존 수행 기록과 고정 일정이 겹칩니다.`);
         blocks.push(b);
-    }
-    for (const date of dates) {
-        for (const b of fixedBlocks(date,settings)) {
-            const occupied=()=>blocks.filter(x=>x.date===date);
-            if(!occupied().some(x=>overlaps(x,b))){blocks.push(b);continue;}
-            // Move meals/hygiene to nearest available waking slot; never silently shorten sleep.
-            const length=b.end-b.start;
-            const candidates=[];
-            if(b.title!=='수면') for(let t=settings.wakeTime;t+length<=settings.sleepStart;t+=15) if(!occupied().some(x=>overlaps(x,{start:t,end:t+length}))) candidates.push(t);
-            candidates.sort((a,c)=>Math.abs(a-b.start)-Math.abs(c-b.start)||a-c);
-            if(candidates.length) blocks.push({...b,start:candidates[0],end:candidates[0]+length});
-            else {conflicts.push(`${date} ${b.title}: 고정 일정과 충돌하여 생활시간을 직접 조정해 주세요.`);}
-        }
     }
     // Reserve a breathing-space buffer per day, avoiding over-optimistic packed schedules.
     const dailyMinutes = Object.fromEntries(dates.map(d => [d, preserved.filter(b=>b.date===d&&!b.fixed).reduce((sum,b)=>sum+b.end-b.start,0)]));
@@ -131,13 +121,13 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
         while (remain > 0 && attempts < 75) {
             attempts++;
             const possible = dates.filter(d => !activity.deadline || d <= activity.deadline)
-                .filter(d => dailyMinutes[d] < settings.maxWorkMinutes && (!options.fromDate || d >= options.fromDate) && (!options.toDate || d <= options.toDate));
+                .filter(d => dailyMinutes[d] < availableWorkMinutes(d,settings,external) && (!options.fromDate || d >= options.fromDate) && (!options.toDate || d <= options.toDate));
             if (!possible.length)
                 break;
             possible.sort((a, b) => dailyMinutes[a] - dailyMinutes[b] || a.localeCompare(b));
             let placed = false;
             for (const date of possible) {
-                const canSpend = settings.maxWorkMinutes - dailyMinutes[date] - settings.bufferMinutes;
+                const canSpend = availableWorkMinutes(date,settings,external) - dailyMinutes[date];
                 const duration = Math.min(remain, session, Math.floor(canSpend / 30) * 30);
                 if (duration < 1)
                     continue;
@@ -189,7 +179,7 @@ function notifications(activities, today) {
 }
 
 // Shared in browsers (classic script) and Node.js (MCP/tests); no npm or bundling required.
-globalThis.WeeklyPlannerEngine = {progressRatio,DEFAULT_SETTINGS,COLORS,pad,minutesToTime,timeToMinutes,parseLocal,dateKey,addDays,startOfWeek,daysBetween,getWeekDates,deadlineDays,urgencyScore,fixedBlocks,overlaps,findSlot,analyzeEfficiency,recommendedTargets,effectiveTargetMinutes,generatePlan,logCompletion,carryover,notifications};
+globalThis.WeeklyPlannerEngine = {removeLifestyleBlocks,availableWorkMinutes,progressRatio,DEFAULT_SETTINGS,COLORS,pad,minutesToTime,timeToMinutes,parseLocal,dateKey,addDays,startOfWeek,daysBetween,getWeekDates,deadlineDays,urgencyScore,fixedBlocks,overlaps,findSlot,analyzeEfficiency,recommendedTargets,effectiveTargetMinutes,generatePlan,logCompletion,carryover,notifications};
 
 function reviewWeek(activities, plan, logs) {
  const byId=new Map(logs.map(l=>[l.blockId,l]));
