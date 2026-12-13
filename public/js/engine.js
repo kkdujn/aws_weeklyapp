@@ -195,7 +195,8 @@ function reviewWeek(activities, plan, logs) {
  const byId=new Map(logs.map(l=>[l.blockId,l]));
  return activities.map(a=>{const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);const planned=blocks.reduce((s,b)=>s+b.end-b.start,0);const actual=blocks.reduce((s,b)=>s+Math.max(0,byId.get(b.id)?.actualMinutes||0),0);const missing=blocks.reduce((s,b)=>s+Math.max(0,b.end-b.start-(byId.get(b.id)?.actualMinutes||0)-(plan.transferred?.[b.id]||0)),0)+(plan.unplanned?.[a.id]||0);return {id:a.id,name:a.name,base:Math.round(a.targetHours*60),planned:planned+(plan.unplanned?.[a.id]||0),actual,missing,recorded:blocks.filter(b=>byId.has(b.id)).length};});
 }
-function nextTargets(rows, choices){return Object.fromEntries(rows.map(r=>[r.id,choices[r.id]==='carry'?r.base+r.missing:choices[r.id]==='adaptive'&&r.recorded?Math.max(0,Math.round(r.actual)):r.base]));}
+function adaptiveTarget(r){const base=Math.max(0,Math.round(r.base));if(!r.recorded)return base;const actual=Math.max(0,Number(r.actual)||0);return Math.min(base,Math.max(Math.ceil(base*0.7),Math.ceil((base+actual)/2)));}
+function nextTargets(rows, choices){return Object.fromEntries(rows.map(r=>[r.id,choices[r.id]==='carry'?r.base+r.missing:choices[r.id]==='adaptive'?adaptiveTarget(r):r.base]));}
 function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='week'){
  const date=dateKey(now),minute=now.getHours()*60+now.getMinutes(), logged=new Map(logs.map(l=>[l.blockId,l]));
  const past=b=>b.date<date||(b.date===date&&b.start<=minute);
@@ -204,4 +205,4 @@ function rescheduleRemaining(activities,plan,logs,settings,external,now,scope='w
  const targets={};for(const a of activities){const blocks=plan.blocks.filter(b=>!b.fixed&&b.activityId===a.id);targets[a.id]=blocks.reduce((sum,b)=>sum+b.end-b.start,0)+(plan.unplanned?.[a.id]||0);if(scope==='week')for(const b of preserved.filter(b=>b.activityId===a.id&&past(b)&& (b.date<date||b.end<=minute||logged.has(b.id)))){const missing=Math.max(0,b.end-b.start-(logged.get(b.id)?.actualMinutes||0)-(transferred[b.id]||0));targets[a.id]+=missing;transferred[b.id]=(transferred[b.id]||0)+missing;}}
  const result=generatePlan(activities,plan.weekStart,settings,external,plan.mode,logs,plan.carry,preserved,{targets,fromDate:date,fromMinute:minute,toDate:scope==='today'?date:undefined});result.transferred=transferred;return result;
 }
-Object.assign(globalThis.WeeklyPlannerEngine,{reviewWeek,nextTargets,rescheduleRemaining});
+Object.assign(globalThis.WeeklyPlannerEngine,{reviewWeek,adaptiveTarget,nextTargets,rescheduleRemaining});
