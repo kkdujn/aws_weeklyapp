@@ -32,26 +32,32 @@ function fixedBlocks() { return []; }
 function removeLifestyleBlocks(plan) {
     return {...plan, blocks: plan.blocks.filter(b => b.activityId !== 'required'), conflicts: (plan.conflicts || []).filter(c => !/ (수면|아침 식사|점심 식사|저녁 식사|개인위생): 고정 일정과 충돌하여/.test(c))};
 }
-function availableWorkMinutes(date, settings, external) {
-    const intervals = external.filter(b=>b.date===date).map(b=>[Math.max(settings.wakeTime,b.start),Math.min(settings.sleepStart,b.end)]).filter(([s,e])=>e>s).sort((a,b)=>a[0]-b[0]);
-    let occupied=0, end=settings.wakeTime;
-    for(const [s,e] of intervals){occupied+=Math.max(0,e-Math.max(s,end));end=Math.max(end,e);}
-    return Math.max(0,Math.min(settings.maxWorkMinutes,settings.sleepStart-settings.wakeTime-occupied-settings.bufferMinutes));
+// Calendar-day windows: early morning belongs to its actual date.
+function wakingWindows(settings) {
+ const w=settings.wakeTime, s=settings.sleepStart;
+ return s<w?[[w,1440],[0,s]].filter(([a,b])=>b>a):[[w,s]].filter(([a,b])=>b>a);
 }
-const slotBands = { morning: [[7 * 60, 12 * 60]], afternoon: [[12 * 60, 18 * 60]], evening: [[18 * 60, 23 * 60]], any: [] };
+function availableWorkMinutes(date, settings, external) {
+ let free=0;
+ for(const [lo,hi] of wakingWindows(settings)){
+  const intervals=external.filter(b=>b.date===date).map(b=>[Math.max(lo,b.start),Math.min(hi,b.end)]).filter(([s,e])=>e>s).sort((a,b)=>a[0]-b[0]);
+  let occupied=0,end=lo;
+  for(const [s,e] of intervals){occupied+=Math.max(0,e-Math.max(s,end));end=Math.max(end,e);}
+  free+=hi-lo-occupied;
+ }
+ return Math.max(0,Math.min(settings.maxWorkMinutes,free-settings.bufferMinutes));
+}
+const slotBands = { morning: [[7 * 60, 12 * 60]], afternoon: [[12 * 60, 18 * 60]], evening: [[18 * 60, 24 * 60],[0,6*60]], any: [] };
 function overlaps(a, b) { return a.start < b.end && b.start < a.end; }
 function findSlot(blocks, preferred, minutes, settings, step=30) {
-    const allowedStart = settings.wakeTime;
-    const allowedEnd = settings.sleepStart;
-    const bands = [...(slotBands[preferred]||[]), [allowedStart, allowedEnd]];
-    for (const [lo, hi] of bands) {
-        for (let start = Math.ceil(Math.max(lo, allowedStart) / step) * step; start + minutes <= Math.min(hi, allowedEnd); start += step) {
-            const candidate = { start, end: start + minutes };
-            if (!blocks.some(block => overlaps(candidate, block)))
-                return start;
-        }
-    }
-    return undefined;
+ const windows=wakingWindows(settings);
+ const bands=[...(slotBands[preferred]||[]),...windows];
+ for(const [lo,hi] of bands) for(const [wlo,whi] of windows){
+  for(let start=Math.ceil(Math.max(lo,wlo,settings.notBefore??0)/step)*step;start+minutes<=Math.min(hi,whi);start+=step){
+   if(!blocks.some(b=>overlaps({start,end:start+minutes},b)))return start;
+  }
+ }
+ return undefined;
 }
 function progressRatio(log, planned) {
     if (!log) return 0;
@@ -131,7 +137,7 @@ function generatePlan(activities, weekStart, settings = DEFAULT_SETTINGS, extern
                 let duration = Math.min(remain, session, Math.floor(canSpend / 30) * 30);
                 if (duration < 1) duration=Math.min(remain,session,canSpend);
                 if(duration<1)continue;
-                const dayBlocks=blocks.filter(b=>b.date===date), daySettings=date===options.fromDate?{...settings,wakeTime:Math.max(settings.wakeTime,options.fromMinute||0)}:settings;
+                const dayBlocks=blocks.filter(b=>b.date===date), daySettings=date===options.fromDate?{...settings,notBefore:options.fromMinute||0}:settings;
                 let start=findSlot(dayBlocks,activity.preferredSlot,duration,daySettings);
                 if(start===undefined){for(let n=Math.min(duration,30);n>=Math.min(15,remain,canSpend);n--){start=findSlot(dayBlocks,activity.preferredSlot,n,daySettings,1);if(start!==undefined){duration=n;break;}}}
                 if (start === undefined)
